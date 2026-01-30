@@ -36,5 +36,3 @@ class BoTSORTTracker:
         dets = np.array(detections)
         tracks = self.tracker.update(dets, frame)
         return tracks
-
-
