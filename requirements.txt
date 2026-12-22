@@ -1,6 +1,10 @@
-ultralytics
-boxmot
-opencv-python
-numpy
-torch
-torchvision
+# Same pins as pyproject.toml; install CUDA torch first (see README).
+ultralytics==8.4.202
+boxmot==16.0.11
+opencv-python>=4.7,<5
+numpy>=1.24,<3
+pyyaml>=6.0
+torch>=2.2
+torchvision>=0.17
+trackeval @ git+https://github.com/JonathonLuiten/TrackEval.git@12c8791b303e0a0b50f753af204249e622d0281a
+pytest>=8

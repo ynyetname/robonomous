@@ -1,17 +1,36 @@
-[project]
-name = "robonomous"
-version = "1.0.0"
-description = "Multi-Object Tracking with YOLOv8 and BoT-SORT"
-requires-python = ">=3.9"
-dependencies = [
-    "ultralytics==8.3.233",
-    "boxmot",
-    "opencv-python==4.12.0.88",
-    "numpy==2.2.6",
-    "torch",
-    "torchvision",
-]
-
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "robonomous"
+version = "2.0.0"
+description = "Multi-object pedestrian tracking: YOLO detection + BoT-SORT with CLIP ViT-B/16 ReID, evaluated on MOT17 with official TrackEval metrics"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+# Versions used for the benchmark numbers; install CUDA torch first (see README).
+dependencies = [
+    "ultralytics==8.4.202",
+    "boxmot==16.0.11",          # newer versions drop CLIP-ReID
+    "opencv-python>=4.7,<5",
+    "numpy>=1.24,<3",
+    "pyyaml>=6.0",
+    "torch>=2.2",
+    "torchvision>=0.17",
+    "trackeval @ git+https://github.com/JonathonLuiten/TrackEval.git@12c8791b303e0a0b50f753af204249e622d0281a",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+robonomous = "robonomous.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]   # run tests without installing
+addopts = "-q"

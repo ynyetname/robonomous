@@ -1,15 +1,12 @@
-name: mot_env
+name: robonomous
 channels:
-  - pytorch
   - conda-forge
-  - defaults
 dependencies:
-  - python=3.9
+  - python=3.10
   - pip
   - pip:
-    - ultralytics==8.3.233
-    - boxmot
-    - opencv-python==4.12.0.88
-    - numpy==2.2.6
-    - torch
-    - torchvision
+      # CUDA 13.0 wheels; use .../whl/cpu without an NVIDIA GPU
+      - --extra-index-url https://download.pytorch.org/whl/cu130
+      - torch==2.14.1
+      - torchvision==0.29.1
+      - -e .[dev]

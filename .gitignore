@@ -1,76 +1,72 @@
-
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
 *.so
-.Python
-*. egg
+*.egg
 *.egg-info/
-dist/
 build/
-eggs/
+dist/
 .eggs/
+.pytest_cache/
 
-# Virtual Environment
+# Virtual environments
 venv/
+.venv/
 env/
 .env
 mot_env/
-. venv/
 
-# Model Files (Large!)
+# Model weights
 *.pt
 *.pth
-*. onnx
+*.onnx
 *.engine
 *.weights
+weights/
 
-# Video Files (Large!)
+# Media
 *.mp4
 *.avi
 *.mov
 *.mkv
 *.wmv
-
-# Image Files
 *.jpg
-*. jpeg
+*.jpeg
 *.png
 *.gif
-*. bmp
+*.bmp
 *.tiff
 
-# IDE / Editor
+# Outputs and caches
+outputs/
+runs/
+logs/
+*.log
+.cache/
+
+# Datasets
+data/
+datasets/
+MOT17/
+MOT20/
+
+# IDE / OS
 .vscode/
 .idea/
 *.swp
-*.swo
 *~
-
-# OS Files
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Jupyter Notebook
-. ipynb_checkpoints/
-*.ipynb
+# Notebooks
+.ipynb_checkpoints/
 
-# Logs & Outputs
-*.log
-logs/
-outputs/
-runs/
-results/
-
-# Dataset (Don't upload!)
-MOT17/
-MOT20/
-datasets/
-data/
-
-# Temporary Files
+# Temporary files
 *.tmp
 *.temp
 *.bak
+
+# README images (small, generated from benchmark results)
+!assets/
+!assets/*
