@@ -1,0 +1,43 @@
+data:
+  mot17_root: ~/Downloads/MOT17/MOT17
+  split: train
+  sequences:
+  - MOT17-04-FRCNN
+runtime:
+  device: '0'
+  half: true
+  cache_dir: ~/.cache/robonomous
+  weights_dir: ~/.cache/robonomous/weights
+  output_dir: outputs
+detection:
+  model: yolo26x.pt
+  imgsz: 1280
+  conf: 0.1
+  iou: 0.7
+  classes:
+  - 0
+  flip: false
+  extra_models: []
+  fuse_iou: 0.6
+reid:
+  weights: clip_market1501.pt
+  min_conf: 0.3
+tracker:
+  track_high_thresh: 0.5
+  track_low_thresh: 0.1
+  new_track_thresh: 0.5
+  track_buffer: 30
+  match_thresh: 0.8
+  proximity_thresh: 0.5
+  appearance_thresh: 0.3
+  cmc_method: ecc
+  fuse_first_associate: false
+  with_reid: true
+postprocess:
+  clip_to_frame: true
+  min_track_len: 20
+  interpolate_max_gap: 120
+  smooth_sigma: 3
+video:
+  codec: mp4v
+  write: false
