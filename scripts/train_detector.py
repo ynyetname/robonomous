@@ -1,7 +1,10 @@
-"""Fine-tune YOLO on MOT17 and copy the best checkpoint to <weights-dir>/<name>.pt.
+"""Fine-tune YOLO on MOT17 (or CrowdHuman + MOT17) and copy the best checkpoint to <weights-dir>/<name>.pt.
 
     python scripts/train_detector.py --data ~/.cache/robonomous/yolo_mot17/mot17.yaml \
         --model ~/.cache/robonomous/weights/yolo26m.pt --name yolo26m_mot17 --epochs 10 --batch 2
+
+On a 6 GB GPU, CrowdHuman mosaics with ~1000 people make the label assigner run out of memory;
+use --mem-fraction 0.85 --cpu-assign-boxes 250.
 """
 
 from __future__ import annotations
@@ -24,9 +27,20 @@ def main() -> None:
     p.add_argument("--project", default="~/.cache/robonomous/train")
     p.add_argument("--weights-dir", default="~/.cache/robonomous/weights")
     p.add_argument("--resume", action="store_true", help="continue the interrupted run <project>/<name>")
+    p.add_argument("--mem-fraction", type=float, default=0.0,
+                   help="cap PyTorch GPU memory to this share of VRAM, so it never spills into slow shared memory")
+    p.add_argument("--cpu-assign-boxes", type=int, default=0,
+                   help="run label assignment on CPU for batches with more boxes per image than this (0 = off)")
     a = p.parse_args()
 
     from ultralytics import YOLO
+
+    if a.mem_fraction:
+        import torch
+
+        torch.cuda.set_per_process_memory_fraction(a.mem_fraction)
+    if a.cpu_assign_boxes:
+        patch_assigner(a.cpu_assign_boxes)
 
     if a.resume:
         last = Path(a.project).expanduser() / a.name / "weights" / "last.pt"
@@ -40,6 +54,41 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(best, out)
     print(f"best checkpoint: {best} -> {out}")
+
+
+def assign_on_cpu(forward, self, pd_scores, pd_bboxes, anc_points, gt_labels, gt_bboxes, mask_gt, **extra):
+    """Run ``forward`` (TaskAlignedAssigner) on CPU one image at a time; same result, no GPU memory spike."""
+    import torch
+
+    dev, n = pd_scores.device, gt_bboxes.shape[1]
+    last = mask_gt.squeeze(-1).bool().mul(torch.arange(1, n + 1, device=dev)).amax(1).clamp_(min=1).tolist()
+    anc = anc_points.cpu()
+    outs = [
+        forward(self, pd_scores[i : i + 1].cpu(), pd_bboxes[i : i + 1].cpu(), anc, gt_labels[i : i + 1, :k].cpu(),
+                gt_bboxes[i : i + 1, :k].cpu(), mask_gt[i : i + 1, :k].cpu(),
+                **{key: v[i : i + 1].cpu() for key, v in extra.items()})
+        for i, k in enumerate(last)
+    ]
+    return tuple(torch.cat([o[j] for o in outs]).to(dev) for j in range(len(outs[0])))
+
+
+def patch_assigner(max_boxes: int) -> None:
+    """Send crowded batches, and any that run out of GPU memory, through :func:`assign_on_cpu`."""
+    import torch
+    from ultralytics.utils import tal
+
+    forward = tal.TaskAlignedAssigner.forward
+
+    def patched(self, pd_scores, pd_bboxes, anc_points, gt_labels, gt_bboxes, mask_gt, **extra):
+        args = (pd_scores, pd_bboxes, anc_points, gt_labels, gt_bboxes, mask_gt)
+        if gt_bboxes.shape[1] <= max_boxes:
+            try:
+                return forward(self, *args, **extra)
+            except torch.OutOfMemoryError:
+                torch.cuda.empty_cache()
+        return assign_on_cpu(forward, self, *args, **extra)
+
+    tal.TaskAlignedAssigner.forward = patched
 
 
 def _train(model, a) -> None:

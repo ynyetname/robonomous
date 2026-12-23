@@ -1,0 +1,52 @@
+# YOLO26m fine-tuned on CrowdHuman + MOT17-02/05/10/11/13 (scripts/make_crowdhuman_dataset.py,
+# scripts/train_detector.py; 8 epochs, best epoch picked on MOT17-09).
+# Override any key with --set section.key=value.
+
+data:
+  mot17_root: data/MOT17    # folder containing train/ and test/
+  split: train
+  sequences: [MOT17-04-FRCNN]   # -DPM/-FRCNN/-SDP share frames and GT; one copy is enough
+
+runtime:
+  device: "0"               # GPU index or "cpu"
+  half: true                # FP16, ignored on CPU
+  cache_dir: ~/.cache/robonomous
+  weights_dir: ~/.cache/robonomous/weights
+  output_dir: outputs
+
+detection:
+  model: yolo26m_crowdhuman.pt
+  imgsz: 1280
+  conf: 0.1                 # boxes below track_high_thresh only join the second (IoU) match
+  iou: 0.7                  # NMS IoU
+  classes: [0]              # COCO person
+  flip: false               # add a horizontally flipped pass (test-time augmentation)
+  extra_models: []          # more detectors to ensemble, same imgsz
+  fuse_iou: 0.6             # WBF IoU for merging passes
+
+reid:
+  weights: clip_market1501.pt   # CLIP-ReID ViT-B/16, Market-1501
+  min_conf: 0.3             # embed only these boxes; must not exceed track_high_thresh
+
+tracker:
+  # Tuned on MOT17-09 (80 trials), never on MOT17-04.
+  track_high_thresh: 0.6
+  track_low_thresh: 0.15
+  new_track_thresh: 0.8
+  track_buffer: 60          # frames a lost track is kept (scaled by fps/30)
+  match_thresh: 0.8
+  proximity_thresh: 0.6
+  appearance_thresh: 0.4
+  cmc_method: ecc           # camera-motion compensation
+  fuse_first_associate: false
+  with_reid: true
+
+postprocess:
+  clip_to_frame: true
+  min_track_len: 20         # drop shorter tracks (0 = off)
+  interpolate_max_gap: 120  # fill gaps up to this many frames (0 = off)
+  smooth_sigma: 1           # Gaussian box smoothing over time, in frames (0 = off)
+
+video:
+  codec: mp4v
+  write: false              # render an annotated video when tracking

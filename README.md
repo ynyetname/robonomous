@@ -4,8 +4,8 @@ Pedestrian tracking with YOLO and BoT-SORT, measured honestly on MOT17.
 
 ![Robonomous tracking people on MOT17-04](assets/tracking_mot17-04.webp)
 
-<sub>MOT17-04 with the current version's output: every number is one person's ID, and it should stay
-with that person for as long as they're in view. Frames from
+<sub>MOT17-04 with v3's output: every number is one person's ID, and it should stay with that
+person for as long as they're in view. Frames from
 [MOTChallenge](https://motchallenge.net/data/MOT17/) (CC BY-NC-SA 3.0).</sub>
 
 Robonomous finds the people in each frame of a video and gives every one of them an ID that
@@ -22,17 +22,23 @@ All numbers below come from [TrackEval](https://github.com/JonathonLuiten/TrackE
 behind the MOTChallenge leaderboard, on MOT17-04. I never tuned anything on that sequence; it's
 kept aside as a test (more on that in [Evaluation protocol](#evaluation-protocol)).
 
-![HOTA, MOTA and IDF1 on MOT17-04 for v1, v2 and v2.1](assets/results_mot17-04.png)
+![HOTA, MOTA and IDF1 on MOT17-04 for v1, v2.1 and v3](assets/results_mot17-04.png)
 
 | Version | Detector | HOTA | MOTA | IDF1 | ID switches | False positives |
 |---|---|---|---|---|---|---|
 | v1 (where it started) | YOLOv8m at 640 px | 47.4 | 38.7 | 55.7 | 305 | 12,386 |
 | v2 | YOLO26x at 1280 px, tuned BoT-SORT | 52.7 | 47.1 | 61.2 | 19 | 2,231 |
-| **v2.1 (current default)** | **v2 plus track smoothing** | **53.3** | **47.6** | **61.6** | **16** | **2,114** |
+| v2.1 (default config, public weights) | v2 plus track smoothing | 53.3 | 47.6 | 61.6 | 16 | 2,114 |
 | v2 with a fine-tuned detector | YOLO26m trained on 5 MOT17 sequences | 47.4 | 48.6 | 57.7 | 63 | 2,876 |
+| **v3 (best)** | **YOLO26m trained on CrowdHuman + MOT17** | **57.3** | **63.9** | **71.8** | 24 | **1,411** |
 
-Compared with v1, HOTA is up 5.9 points, MOTA 8.9 and IDF1 5.9. People swap IDs 95% less
-often (305 times down to 16), and there are 83% fewer false detections.
+Compared with v1, HOTA is up 9.9 points, MOTA 25.2 and IDF1 16.1. People swap IDs 92% less
+often (305 times down to 24), and there are 89% fewer false detections. v3 also finds far more
+people than v2.1: recall goes from 52.0% to 66.9% while precision rises from 92.1% to 95.8%.
+
+v3 needs a detector you train yourself (about 9 hours on my laptop GPU, see
+[Training a detector](#training-a-detector)), so the default config sticks to public weights and
+gives the v2.1 numbers out of the box.
 
 Here's what moved the score, measured on the six sequences I used for tuning:
 
@@ -43,6 +49,10 @@ Here's what moved the score, measured on the six sequences I used for tuning:
 | Best of three large detectors (YOLO26x at 1280 px) | 46.0 |
 | Tuned tracker thresholds and gap filling (60-trial search) | 47.3 |
 | Smoothing each track over time, retuned filters | **48.1** |
+
+The last step, the CrowdHuman-trained detector, can't go in this table: it was trained on five
+of these six sequences. On the one it never saw, MOT17-09, it scored 65.1 HOTA against 56.6 for
+the zero-shot detector, both tuned the same way.
 
 Some things I tried didn't help, so they're off by default (they're still config options):
 running the detector at 1920 px (44.0), adding a horizontally flipped pass (47.9), and combining
@@ -62,20 +72,22 @@ off-the-shelf detector on the validation sequence (58.8 vs 55.7 HOTA on MOT17-09
 best MOTA on MOT17-04, but its HOTA there was 47.4. MOT17-04 is filmed from high up over a dense
 crowd, and five mostly street-level sequences weren't enough variety. I kept the result in the
 table instead of quietly dropping it, and the default stayed the off-the-shelf detector, which
-was chosen before MOT17-04 was ever run.
+was chosen before MOT17-04 was ever run. Adding CrowdHuman's 15,000 crowd photos to the training
+data fixed it: that's v3.
 
 ### Where it still falls short
 
-The tracker rarely loses anyone it has found: 16 ID switches across 1,050 frames. Most of the
-remaining error comes from people the detector never finds, and they're mostly people who are
-almost completely hidden or small and far away:
+The tracker rarely loses anyone it has found: 24 ID switches across 1,050 frames with v3. Most of
+the error comes from people the detector never finds. Before CrowdHuman, those were mostly
+people who were almost completely hidden or small and far away:
 
 ![Recall by visibility and by person height](assets/missed_people.png)
 
 MOT17 labels the full body of a person even when only their head is showing. A detector trained
 on COCO only boxes the part it can see, so those people are either missed or matched too loosely
-to count. That's why training on [CrowdHuman](https://www.crowdhuman.org/), which labels people
-the same way, is the next step (see [What's next](#whats-next)).
+to count. [CrowdHuman](https://www.crowdhuman.org/) labels people the same way, which is why
+training on it lifted recall on MOT17-04 from 52.0% to 66.9%. A third of the labelled person boxes
+in MOT17-04 are still missed, so detection is still where the remaining points are.
 
 The full record of every run, with configs and per-sequence numbers, is in
 [benchmarks/README.md](benchmarks/README.md).
@@ -164,8 +176,9 @@ The code is split into small modules under `src/robonomous/`:
 - **Measure before adding complexity.** Higher resolution, flipped-image augmentation and a
   two-model ensemble were all built and tuned, and all lost to the simpler setup, so none of them
   is on by default.
-- **Only public weights in the default.** Anyone can reproduce the headline number without
-  training anything.
+- **Only public weights in the default.** Anyone can reproduce v2.1 without training anything.
+  The best result, v3, comes with everything needed to rebuild it: the dataset scripts, the
+  training command and `configs/crowdhuman.yaml`.
 - **BoxMOT pinned to 16.0.11.** It's the last version that ships CLIP-ReID and the BoT-SORT
   constructor this code uses; newer versions removed both.
 - **One config file, loud failures.** A typo in a config key raises an error instead of being
@@ -215,7 +228,7 @@ robonomous track --seq MOT17-04-FRCNN --name mot17_04 --eval     # -> outputs/mo
 robonomous track --seq MOT17-04-FRCNN --name mot17_04 --video    # also renders an annotated mp4
 
 # Score any folder of <sequence>.txt files, e.g. the reference results in this repo
-robonomous eval --pred-dir benchmarks/v2.1_zeroshot_smooth --seq MOT17-04-FRCNN
+robonomous eval --pred-dir benchmarks/v3_crowdhuman --seq MOT17-04-FRCNN
 
 # Live: webcam 0 or a video file, one JSON line per frame
 robonomous demo --source 0
@@ -232,8 +245,9 @@ Tests run with `python -m pytest` and need neither the dataset nor a GPU.
 ## Configuration
 
 Everything lives in [`configs/default.yaml`](configs/default.yaml).
-[`configs/finetuned.yaml`](configs/finetuned.yaml) is the same file set up for the fine-tuned
-detector. You can override any key from the command line, and a misspelled key is an error
+[`configs/crowdhuman.yaml`](configs/crowdhuman.yaml) (v3) and
+[`configs/finetuned.yaml`](configs/finetuned.yaml) are the same file set up for the trained
+detectors. You can override any key from the command line, and a misspelled key is an error
 rather than something that silently does nothing:
 
 ```bash
@@ -266,8 +280,26 @@ The best checkpoint ends up in `~/.cache/robonomous/weights/yolo26m_mot17.pt`, w
 `configs/finetuned.yaml` loads. On a 6 GB card, stick to batch 2 at 1280 px; batch 4 spills into
 shared memory and runs about 30 times slower. If a run gets interrupted, add `--resume`.
 
-`scripts/make_crowdhuman_dataset.py` converts CrowdHuman's full-body boxes into the same format
-and writes a dataset file that mixes CrowdHuman with the five MOT17 training sequences.
+For v3, download CrowdHuman's train images and `annotation_train.odgt`, convert its full-body
+boxes, and train on CrowdHuman plus the five MOT17 sequences:
+
+```bash
+python scripts/make_crowdhuman_dataset.py --crowdhuman ~/Downloads/CrowdHuman \
+    --mot17-yolo ~/.cache/robonomous/yolo_mot17 --out ~/.cache/robonomous/yolo_crowdhuman
+python scripts/train_detector.py --data ~/.cache/robonomous/yolo_crowdhuman/crowdhuman_mot17.yaml \
+    --model yolo26m.pt --name yolo26m_crowdhuman --epochs 8 --batch 2 \
+    --mem-fraction 0.85 --cpu-assign-boxes 250                       # about 9 h on an RTX 3050 6 GB
+robonomous track --config configs/crowdhuman.yaml --seq MOT17-04-FRCNN --name v3 --eval
+```
+
+The last two flags matter on a 6 GB card. A CrowdHuman mosaic can hold about 1,000 people, and
+matching that many boxes to predictions needs around a gigabyte of extra GPU memory for a
+moment. `--cpu-assign-boxes` does that matching on the CPU for crowded batches (same result,
+checked in the tests), and `--mem-fraction` stops PyTorch from spilling into shared memory,
+which is what makes training suddenly several times slower. One more laptop lesson: if training
+slows to a crawl after the laptop wakes from sleep, check `nvidia-smi`. Mine came back with the
+GPU memory clock stuck at 810 MHz, and resetting the graphics driver (Win + Ctrl + Shift + B)
+fixed it.
 
 ## Evaluation protocol
 
@@ -278,8 +310,10 @@ leaderboard.
 
 MOT17-04 is the test sequence and nothing was chosen by looking at it. The detector comparison
 and every tracker and clean-up setting for the default config were tuned on MOT17-02, 05, 09,
-10, 11 and 13. The fine-tuned detector was trained on 02, 05, 10, 11 and 13, so its settings and
-the decision between it and the default were made on 09 alone.
+10, 11 and 13. The trained detectors used 02, 05, 10, 11 and 13 for training, so their tracker
+settings, the training epoch to keep and the choice of detector were made on 09 alone. Both the
+zero-shot and the CrowdHuman detector went through the same 80-trial search on 09 before
+MOT17-04 was run once.
 
 One caveat: MOT17-04 belongs to the training split, because the test split's labels are private.
 These numbers show progress within this project, but they can't be compared directly with the
@@ -292,7 +326,8 @@ robonomous/
 ├── assets/                     # README images
 ├── benchmarks/                 # reference results (MOT files, metrics, configs) and the experiment record
 ├── configs/
-│   ├── default.yaml            # current default: YOLO26x at 1280 px, tuned BoT-SORT
+│   ├── default.yaml            # default: YOLO26x at 1280 px (public weights), tuned BoT-SORT
+│   ├── crowdhuman.yaml         # v3: YOLO26m trained on CrowdHuman + MOT17
 │   └── finetuned.yaml          # MOT17-fine-tuned YOLO26m
 ├── scripts/
 │   ├── make_yolo_dataset.py    # MOT17 -> YOLO labels (refuses MOT17-04)
@@ -305,9 +340,9 @@ robonomous/
 
 ## What's next
 
-- **Train the detector on CrowdHuman plus MOT17.** That goes straight at the misses shown above.
-  The data converter is done and the first training run is under way. After that, submit to
-  the MOTChallenge test server for a number that's comparable with published work.
+- **Submit to the MOTChallenge test server** for a number that's comparable with published work.
+- **A bigger CrowdHuman-trained detector.** v3 is YOLO26m, because that's what fits a 6 GB card;
+  YOLO26x, which won the zero-shot comparison, should find more of the people still missed.
 - **Make live mode real-time.** It currently runs at 5.5 FPS with YOLO26x at 1280 px, or 9.6 FPS
   with YOLOv8m at 640 px, on 1080p video with the RTX 3050. TensorRT export and computing
   appearance embeddings only for unmatched people should close most of that gap.
