@@ -100,21 +100,7 @@ This recording is from v1.
 
 ## How it works
 
-```mermaid
-flowchart TD
-    A[Video frames] --> B[YOLO person detector]
-    B --> C[(Cached detections)]
-    B --> D[CLIP-ReID on each confident box]
-    D --> E[(Cached embeddings)]
-    A --> F[ECC camera motion]
-    F --> G[(Cached warps)]
-    C --> H[BoT-SORT association]
-    E --> H
-    G --> H
-    H --> I[Clean-up: clip, drop short tracks, fill gaps, smooth]
-    I --> J[MOTChallenge results file]
-    J --> K[TrackEval: HOTA, MOTA, IDF1]
-```
+![How Robonomous works: frames go through detection, appearance and camera motion once, then BoT-SORT links the boxes, the tracks are cleaned up, and TrackEval scores them](assets/how_it_works.png)
 
 **Finding people.** Each frame goes through YOLO at 1280 px, and person boxes are kept down to a
 confidence of 0.1. Keeping weak boxes is deliberate: BoT-SORT matches the confident boxes first,
