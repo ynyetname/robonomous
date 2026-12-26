@@ -94,9 +94,12 @@ The full record of every run, with configs and per-sequence numbers, is in
 
 ## Demo
 
-https://github.com/user-attachments/assets/357b8515-b4bc-4ee9-8b61-037c824737d1
+![Tracking people outside a shop on MOT17-09](assets/demo_mot17-09.webp)
 
-This recording is from v1.
+<sub>v3 on MOT17-09. Watch person 4, in the black jacket: they walk behind two people, disappear
+completely, and come out the other side still as number 4. The detector never trained on this
+video, though I did use it to pick v3's settings. Frames from
+[MOTChallenge](https://motchallenge.net/data/MOT17/) (CC BY-NC-SA 3.0).</sub>
 
 ## How it works
 
