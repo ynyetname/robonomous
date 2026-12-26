@@ -100,7 +100,7 @@ This recording is from v1.
 
 ## How it works
 
-![How Robonomous works: frames go through detection, appearance and camera motion once, then BoT-SORT links the boxes, the tracks are cleaned up, and TrackEval scores them](assets/how_it_works.png)
+![How Robonomous works: frames go through detection, appearance and camera motion once, then BoT-SORT links the boxes, the tracks are cleaned up, and TrackEval scores them](assets/archit.png)
 
 **Finding people.** Each frame goes through YOLO at 1280 px, and person boxes are kept down to a
 confidence of 0.1. Keeping weak boxes is deliberate: BoT-SORT matches the confident boxes first,
